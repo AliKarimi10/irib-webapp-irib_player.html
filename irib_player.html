@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+  <title>پخش زنده IRIB</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root{--bg:#0b0f14;--fg:#eaf2ff;--btn:#1976d2;--btnA:#0ea5e9}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,Segoe UI,Roboto}
+    .wrap{padding:12px;max-width:900px;margin:0 auto}
+    h1{font-size:16px;margin:0 0 10px;color:#cfe3ff}
+    .player{background:#000;border-radius:14px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+    video{width:100%;height:42vh;object-fit:contain;background:#000} /* ~ نیم‌صفحه */
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 6px}
+    .btn{padding:12px;border-radius:12px;text-align:center;background:var(--btn);color:#fff;font-weight:700;border:none;outline:0;cursor:pointer}
+    .btn.active{background:var(--btnA)}
+    .footer{opacity:.7;font-size:12px;margin-top:8px}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>پخش زنده (نیم‌صفحه)</h1>
+  <div class="player"><video id="v" playsinline controls></video></div>
+  <div class="grid" id="btns"></div>
+  <div class="footer">برای باز شدن داخل تلگرام: این فایل باید روی HTTPS عمومی میزبانی شود.</div>
+</div>
+
+<script>
+const TG = window.Telegram?.WebApp;
+TG?.ready();                   // وب‌اپ آماده
+
+// ۴ شبکه
+const CHANNELS = [
+  {code:'tv1',    name:'شبکه 1', url:'https://cdnw.telewebion.com/tv1/live/playlist.m3u8'},
+  {code:'tv2',    name:'شبکه 2', url:'https://cdnw.telewebion.com/tv2/live/playlist.m3u8'},
+  {code:'tv3',    name:'شبکه 3', url:'https://cdnw.telewebion.com/tv3/live/playlist.m3u8'},
+  {code:'varzesh',name:'ورزش',   url:'https://cdnw.telewebion.com/varzesh/live/playlist.m3u8'},
+];
+
+const qs = new URLSearchParams(location.search);
+let current = qs.get('ch') || 'tv1';
+
+const v = document.getElementById('v');
+let hls = null;
+
+function nativeHLS(){ return !!v.canPlayType('application/vnd.apple.mpegurl'); }
+function byCode(code){ return CHANNELS.find(c=>c.code===code) || CHANNELS[0]; }
+function setActive(code){ document.querySelectorAll('.btn').forEach(b=>b.classList.toggle('active', b.dataset.code===code)); }
+
+function play(url){
+  try{ v.pause(); }catch(e){}
+  if (hls){ hls.destroy(); hls=null; }
+  if (nativeHLS()){
+    v.src = url; v.play().catch(()=>{});
+  } else if (window.Hls && Hls.isSupported()){
+    hls = new Hls({maxBufferLength:15, fragLoadingTimeOut:20000});
+    hls.loadSource(url); hls.attachMedia(v);
+    hls.on(Hls.Events.MANIFEST_PARSED, ()=> v.play().catch(()=>{}));
+  } else {
+    alert('پخش HLS روی این دستگاه پشتیبانی نمی‌شود.');
+  }
+}
+
+function buildButtons(){
+  const grid = document.getElementById('btns'); grid.innerHTML='';
+  CHANNELS.forEach(c=>{
+    const b = document.createElement('button');
+    b.className='btn'; b.textContent=c.name; b.dataset.code=c.code;
+    b.onclick=()=>{ current=c.code; setActive(current); play(c.url); };
+    grid.appendChild(b);
+  });
+}
+
+buildButtons();
+setActive(current);
+play(byCode(current).url);
+
+// هم‌خوانی با تم تلگرام
+if (TG && TG.themeParams){
+  const p = TG.themeParams;
+  document.documentElement.style.setProperty('--bg',  p.bg_color || '#0b0f14');
+  document.documentElement.style.setProperty('--fg',  p.text_color || '#eaf2ff');
+  document.documentElement.style.setProperty('--btn', p.button_color || '#1976d2');
+  document.documentElement.style.setProperty('--btnA',p.button_color || '#0ea5e9');
+}
+</script>
+</body>
+</html>
